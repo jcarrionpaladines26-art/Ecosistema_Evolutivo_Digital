@@ -1,0 +1,76 @@
+import numpy as np
+import random
+import matplotlib.pyplot as plt
+
+# Parámetros del entorno
+WIDTH, HEIGHT = 50, 50
+NUM_ANIMALS = 15
+NUM_GENERATIONS = 50
+MUTATION_RATE = 0.1
+
+# Crear mapa del hongo
+def generar_hongos(densidad=0.1):
+    return np.random.choice([0, 1], size=(HEIGHT, WIDTH), p=[1-densidad, densidad])
+
+# Crear animales con genes aleatorios
+def crear_animal():
+    return {
+        "x": random.randint(0, WIDTH-1),
+        "y": random.randint(0, HEIGHT-1),
+        "energia": 10,
+        "vision": random.randint(2, 6),
+        "velocidad": random.uniform(0.5, 1.5)
+    }
+
+# Movimiento del animal
+def mover(animal):
+    dx, dy = random.choice([(0,1),(0,-1),(1,0),(-1,0),(0,0)])
+    animal["x"] = max(0, min(WIDTH-1, animal["x"] + dx))
+    animal["y"] = max(0, min(HEIGHT-1, animal["y"] + dy))
+
+# Interacción con hongos
+def comer(animal, mapa):
+    if mapa[animal["y"], animal["x"]] == 1:
+        mapa[animal["y"], animal["x"]] = 0
+        animal["energia"] += 5
+    else:
+        animal["energia"] -= 1
+    return mapa
+
+# Reproducción con mutación
+def reproducir(padres):
+    hijo = random.choice(padres).copy()
+    if random.random() < MUTATION_RATE:
+        hijo["vision"] = max(1, hijo["vision"] + random.choice([-1, 1]))
+        hijo["velocidad"] = max(0.3, min(2.0, hijo["velocidad"] + random.uniform(-0.2, 0.2)))
+    hijo["energia"] = 10
+    hijo["x"], hijo["y"] = random.randint(0, WIDTH-1), random.randint(0, HEIGHT-1)
+    return hijo
+
+# Simulación principal
+poblacion = [crear_animal() for _ in range(NUM_ANIMALS)]
+
+for gen in range(NUM_GENERATIONS):
+    hongos = generar_hongos(0.15)
+    vivos = []
+
+    for paso in range(80):  # pasos por generación
+        for animal in poblacion:
+            mover(animal)
+            hongos = comer(animal, hongos)
+        poblacion = [a for a in poblacion if a["energia"] > 0]
+        if paso % 20 == 0:
+            plt.imshow(hongos, cmap='Greens')
+            plt.scatter([a["x"] for a in poblacion],
+                        [a["y"] for a in poblacion], color='red')
+            plt.title(f"Generación {gen} - Paso {paso}")
+            plt.pause(0.1)
+
+    # Selección natural: los más energéticos sobreviven y se reproducen
+    poblacion.sort(key=lambda a: a["energia"], reverse=True)
+    padres = poblacion[:max(2, len(poblacion)//3)]
+    nueva_gen = [reproducir(padres) for _ in range(NUM_ANIMALS)]
+    poblacion = nueva_gen
+    print(f"🌱 Generación {gen+1}: {len(poblacion)} animales, media energía {np.mean([a['energia'] for a in poblacion]):.2f}")
+
+plt.show()
